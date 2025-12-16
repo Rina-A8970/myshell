@@ -1,0 +1,48 @@
+# ---------- basic builtins ----------
+pwd
+echo hello
+echo "hello world"
+echo 'single quoted text'
+help
+
+# ---------- comments ----------
+echo OK # this comment must be ignored
+# full line comment
+echo AFTER_COMMENT
+
+# ---------- quotes & escaping ----------
+echo "quote: \" and slash: \\"
+echo "spaces    preserved"
+echo 'no expansion here'
+
+# ---------- command lists ----------
+echo one; echo two
+/bin/sh -c "exit 1" && echo SHOULD_NOT
+/bin/sh -c "exit 0" && echo SHOULD
+/bin/sh -c "exit 1" || echo OR_WORKS
+/bin/sh -c "exit 0" || echo SHOULD_NOT_2
+
+# ---------- redirections ----------
+echo AAA > f1.txt
+echo BBB >> f1.txt
+/bin/cat < f1.txt
+
+/bin/sh -c "echo OUT; echo ERR 1>&2" &> both.txt
+/bin/cat < both.txt
+
+/bin/sh -c "echo OUT2; echo ERR2 1>&2" &>> both.txt
+/bin/cat < both.txt
+
+# ---------- pipes ----------
+/bin/sh -c "printf 'a\nb\n'" | /usr/bin/wc -l
+/bin/sh -c "echo e1 1>&2" |& /usr/bin/wc -l
+
+# ---------- builtin ls ----------
+ls
+
+# ---------- jobs (non-interactive safe subset) ----------
+sleep 0.1 &
+jobs
+
+# ---------- cleanup ----------
+exit 0

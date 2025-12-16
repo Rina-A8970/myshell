@@ -1,0 +1,52 @@
+#!/usr/bin/expect -f
+set timeout 6
+set shell_bin [lindex $argv 0]
+set logdir    [lindex $argv 1]
+
+# Isolate history in logdir as HOME
+set env(HOME) $logdir
+
+log_file -noappend "$logdir/interactive.expect.log"
+
+spawn -noecho $shell_bin
+
+# wait for prompt ending with "$ " (loose)
+expect {
+  -re {\\x1b\\[[0-9;]*m.*\\$ } {}
+  -re {\\$ } {}
+  timeout { puts "NO_PROMPT"; exit 2 }
+}
+
+
+# line editing: "echo helo" -> left -> insert 'l' -> "echo hello"
+send "echo helo"
+send "\033\[D"
+send "l"
+send "\r"
+expect {
+  -re {hello\r\n} {}
+  timeout { puts "EDIT_FAIL"; exit 3 }
+}
+
+# history: run two cmds, Up recalls last
+send "echo first\r"
+expect -re {first\r\n}
+send "echo second\r"
+expect -re {second\r\n}
+send "\033\[A"
+send "\r"
+expect {
+  -re {second\r\n} {}
+  timeout { puts "HIST_UP_FAIL"; exit 4 }
+}
+
+# check builtin history prints something
+send "history\r"
+expect {
+  -re {1.*echo first} {}
+  timeout { puts "HISTORY_BUILTIN_FAIL"; exit 5 }
+}
+
+send "exit\r"
+expect eof
+puts "OK_INTERACTIVE"

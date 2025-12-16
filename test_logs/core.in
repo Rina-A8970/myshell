@@ -1,0 +1,42 @@
+# prompt в batch режиме не тестируем, он интерактивный
+
+# --- builtins ---
+pwd
+echo hello world
+help
+
+# --- комментарии (#) ---
+echo OK # this should be ignored: echo SHOULD_NOT_APPEAR
+echo after_comment
+
+# --- кавычки и экранирование ---
+echo "a b c"
+echo 'x y z'
+echo "quote: \" and slash: \\"
+
+# --- списки команд ; && || ---
+echo one; echo two
+/bin/sh -c "exit 1" && echo SHOULD_NOT
+/bin/sh -c "exit 0" && echo SHOULD
+/bin/sh -c "exit 1" || echo OR_WORKS
+/bin/sh -c "exit 0" || echo SHOULD_NOT_2
+
+# --- редиректы ---
+echo AAA > f1.txt
+echo BBB >> f1.txt
+/bin/cat < f1.txt
+
+# stdout+stderr together
+/bin/sh -c "echo OUT; echo ERR 1>&2" &> both.txt
+/bin/cat < both.txt
+/bin/sh -c "echo OUT2; echo ERR2 1>&2" &>> both.txt
+/bin/cat < both.txt
+
+# --- пайпы | и |& ---
+/bin/sh -c "printf 'a\nb\n'" | /usr/bin/wc -l
+/bin/sh -c "echo e1 1>&2" |& /usr/bin/wc -l
+
+# --- builtin ls (без myls) ---
+ls
+
+exit 0

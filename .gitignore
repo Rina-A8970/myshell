@@ -1,0 +1,21 @@
+# binaries
+myshell
+
+# build artifacts
+*.o
+*.a
+*.so
+
+# valgrind
+vg.out
+vg.err
+vgfd.out
+vgfd.err
+/tmp/vg.*
+
+# editor / system
+.vscode/
+*.swp
+*.swo
+.DS_Store
+

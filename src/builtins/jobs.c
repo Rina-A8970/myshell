@@ -1,0 +1,155 @@
+#define _POSIX_C_SOURCE 200809L
+/*
+ * builtins_jobs.c
+ *
+ * Builtins for job control:
+ *   - jobs, fg, bg, kill
+ *
+ * jobctl.c owns job table + terminal handoff.
+ */
+
+#include "builtins_internal.h"
+#include "jobctl.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static int parse_id_maybe_percent(const char *s)
+{
+    if (!s) return 0;
+    if (s[0] == '%') return jobctl_parse_job_id(s);
+    return atoi(s);
+}
+
+int builtin_jobs(ASTNode *node)
+{
+    (void)node;
+    jobctl_reap();
+    jobctl_print_jobs();
+    return 0;
+}
+
+int builtin_fg(ASTNode *node)
+{
+    char **argv = node->u.simple.argv;
+    int argc = (int)node->u.simple.argc;
+
+    int id = 0; /* 0 = current */
+    if (argc >= 2) id = parse_id_maybe_percent(argv[1]);
+
+    return jobctl_fg(id);
+}
+
+int builtin_bg(ASTNode *node)
+{
+    char **argv = node->u.simple.argv;
+    int argc = (int)node->u.simple.argc;
+
+    int id = 0; /* 0 = current */
+    if (argc >= 2) id = parse_id_maybe_percent(argv[1]);
+
+    return jobctl_bg(id);
+}
+
+static int parse_signal_spec(const char *s, int *out_sig)
+{
+    /* s expected: "-9" or "-SIGTERM" or "-TERM" */
+    if (!s || s[0] != '-' || s[1] == '\0') return 0;
+
+    const char *p = s + 1;
+
+    if (isdigit((unsigned char)*p)) {
+        char *end = NULL;
+        long v = strtol(p, &end, 10);
+        if (!end || *end != '\0' || v <= 0 || v > 128) return 0;
+        *out_sig = (int)v;
+        return 1;
+    }
+
+    if (strncmp(p, "SIG", 3) == 0) p += 3;
+
+    struct { const char *name; int sig; } map[] = {
+        {"HUP",  SIGHUP},
+        {"INT",  SIGINT},
+        {"QUIT", SIGQUIT},
+        {"KILL", SIGKILL},
+        {"TERM", SIGTERM},
+        {"STOP", SIGSTOP},
+        {"TSTP", SIGTSTP},
+        {"CONT", SIGCONT},
+    };
+
+    for (size_t i = 0; i < sizeof(map)/sizeof(map[0]); ++i) {
+        if (strcmp(p, map[i].name) == 0) {
+            *out_sig = map[i].sig;
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+int builtin_kill(ASTNode *node)
+{
+    char **argv = node->u.simple.argv;
+    int argc = (int)node->u.simple.argc;
+
+    /* kill [ -SIG ] ( %N | PID | -PGID ) */
+    if (argc < 2) {
+        fprintf(stderr, "kill: usage: kill [-SIG] [%%N|PID|-PGID]\n");
+        return 1;
+    }
+
+    int sig = SIGTERM;
+    int argi = 1;
+
+    /* optional -SIG */
+    if (argv[argi] && argv[argi][0] == '-') {
+        int tmp = 0;
+        if (parse_signal_spec(argv[argi], &tmp)) {
+            sig = tmp;
+            argi++;
+        }
+    }
+
+    if (argi >= argc) {
+        fprintf(stderr, "kill: usage: kill [-SIG] [%%N|PID|-PGID]\n");
+        return 1;
+    }
+
+    const char *target = argv[argi];
+
+    /* job target %N */
+    if (target[0] == '%') {
+        int jid = jobctl_parse_job_id(target);
+        if (jid < 0) {
+            fprintf(stderr, "kill: bad job id: %s\n", target);
+            return 1;
+        }
+        int rc = jobctl_kill_job(jid, sig);
+        jobctl_reap();
+        return rc;
+    }
+
+    /* pid or -pgid */
+    char *end = NULL;
+    long v = strtol(target, &end, 10);
+    if (!end || *end != '\0' || v == 0) {
+        fprintf(stderr, "kill: bad pid: %s\n", target);
+        return 1;
+    }
+
+    int rc = 0;
+    if (kill((pid_t)v, sig) < 0) {
+        fprintf(stderr, "kill: %s: %s\n", target, strerror(errno));
+        rc = 1;
+    }
+
+    jobctl_reap();
+    return rc;
+}
