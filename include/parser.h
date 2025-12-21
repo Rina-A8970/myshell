@@ -35,7 +35,7 @@ typedef struct ASTNode ASTNode;
 
 struct ASTNode {
     ASTKind kind;
-    SrcPos  pos;      // примерно позиция "начала" конструкции
+    SrcPos  pos;      // позиция "начала" конструкции
 
     // Общие для команд (SIMPLE / SUBSHELL) перенаправления
     Redir  *redirs;
@@ -78,9 +78,9 @@ struct ASTNode {
 // При ошибке заполняет err (та же структура, что и у лексера).
 ASTNode *parse_line_tokens(const TokenVec *tokens, LexError *err);
 
-// Освобождает всё дерево AST.
 void ast_free(ASTNode *node);
 
-// Отладочный дамп дерева в человекочитаемом виде.
+// Отладочный дамп дерева 
 void ast_dump(const ASTNode *node, FILE *out, int indent);
+
 

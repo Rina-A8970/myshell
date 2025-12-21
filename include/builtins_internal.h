@@ -1,12 +1,7 @@
 #pragma once
-/*
- * builtins_internal.h
- *
- * Internal glue for builtin implementation units.
- * Only builtins_dispatch.c should include this header.
- */
-
 #include "parser.h"
+
+//builtin-команды
 
 int builtin_cd(ASTNode *node);
 int builtin_pwd(ASTNode *node);

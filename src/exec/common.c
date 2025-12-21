@@ -1,4 +1,5 @@
-#define _POSIX_C_SOURCE 200809L
+//глобальная строка команды, сброс сигналов в child, и два маленьких хелпера для строк.
+ 
 #include "exec.h"
 
 #include <errno.h>
@@ -8,8 +9,9 @@
 #include <string.h>
 #include <unistd.h>
 
-/* Current input line (cmdline) while executing AST. */
+//Текущая строка ввода (cmdline) при выполнении AST.
 const char *g_exec_cmdline = NULL;
+
 
 void set_child_signals_default(void) {
     signal(SIGINT,  SIG_DFL);
@@ -20,6 +22,13 @@ void set_child_signals_default(void) {
     signal(SIGCHLD, SIG_DFL);
 }
 
+//Собрать массив аргументов argv в одну строку
+/*Идея:
+    *Если argv пустой → вернуть "(job)" (fallback).
+    *Посчитать общую длину будущей строки.
+    *Выделить память.
+    *Склеить аргументы с пробелами.
+*/
 char *join_argv(char **argv) {
     if (!argv || !argv[0]) return strdup("(job)");
 
@@ -37,6 +46,14 @@ char *join_argv(char **argv) {
     return s;
 }
 
+//Убрать хвостовой & и пробелы вокруг него из строки команды.
+/*Идея:
+    *Найти длину n = strlen(s).
+    *Срезать trailing whitespace справа.
+    *Если последний символ теперь & то убрать его.
+    *Снова срезать whitespace справа.
+    *Выделить n+1, скопировать первые n символов, поставить '\0
+*/
 char *strip_trailing_amp(const char *s) {
     if (!s) return strdup("(job)");
     size_t n = strlen(s);

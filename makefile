@@ -16,6 +16,7 @@ CFLAGS += -I$(INCDIR) -MMD -MP
 SHELL_SRCS := \
   $(SRCDIR)/main.c \
   $(SRCDIR)/shell.c \
+  $(SRCDIR)/prompt.c \
   \
   $(SRCDIR)/parse/lexer.c \
   $(SRCDIR)/parse/parser.c \

@@ -2,6 +2,8 @@
 
 #include "parser.h"
 
+//все Builtin
+
 typedef enum BuiltinKind {
     BUILTIN_NONE = 0,
     BUILTIN_CD,
@@ -19,5 +21,5 @@ typedef enum BuiltinKind {
     BUILTIN_KILL,
 } BuiltinKind;
 
-BuiltinKind builtin_resolve(const char *name);
-int builtin_run(BuiltinKind kind, ASTNode *node);
+BuiltinKind builtin_resolve(const char *name); // какой Builtin
+int builtin_run(BuiltinKind kind, ASTNode *node); // запускает Builtin

@@ -1,14 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
-/*
- * builtins_core.c
- *
- * Core builtins required by the assignment:
- *   - cd, pwd, echo, exit, help
- *
- * Notes:
- *  - Foreground builtins run in the shell process (see exec_simple_top),
- *    so be careful to not leak FDs, and to report errors nicely.
- */
+// cd, pwd, echo, exit, help
 
 #include "builtins_internal.h"
 #include "builtins_util.h"
@@ -19,6 +9,12 @@
 #include <string.h>
 #include <unistd.h>
 
+// реализация cd
+/* Идея: 
+   * берёт аргумент пути из argv[1]
+   * если аргумента нет,пытается перейти в HOME
+   * поддерживает ~ через builtin_expand_tilde 
+*/
 int builtin_cd(ASTNode *node)
 {
     const char *arg = NULL;
@@ -27,7 +23,7 @@ int builtin_cd(ASTNode *node)
         if (node->u.simple.argc >= 2) arg = node->u.simple.argv[1];
     }
 
-    /* cd with no args -> HOME */
+    // cd без args -> HOME
     if (!arg || arg[0] == '\0') {
         const char *home = builtin_home_dir();
         if (!home) {
@@ -57,6 +53,12 @@ int builtin_cd(ASTNode *node)
     return 0;
 }
 
+//реализация pwd
+/* Идея:
+    *Игнорировать node
+    *Вызвать getcwd в буфер
+    *Если ошибка perror и 1, иначе вывести путь (с цветом) и 0.
+*/
 int builtin_pwd(ASTNode *node)
 {
     (void)node;
@@ -71,6 +73,12 @@ int builtin_pwd(ASTNode *node)
     return 0;
 }
 
+//реализация echo
+/*Идея:
+    *Взять argv и argc из AST
+    *Пройтись по аргументам начиная с 1 (пропустить echo)
+    *Печатать аргумент и пробел между ними, В конце \n
+*/
 int builtin_echo(ASTNode *node)
 {
     char **argv = node->u.simple.argv;
@@ -87,17 +95,26 @@ int builtin_echo(ASTNode *node)
 
 #define SHELL_EXIT_MAGIC 0x7f000000
 
+// реализация exit
+/*Идея:
+    *Взять код выхода из argv[1], если есть
+    *Вернуть специальное значение, где:
+        верхние биты = магия
+        нижние 8 бит = exit code (0..255)
+*/
 int builtin_exit(ASTNode *node)
 {
     int code = 0;
     if (node->u.simple.argc >= 2) code = atoi(node->u.simple.argv[1]);
-
-    // Никаких exit() тут. Только просьба “выйти” наверх.
     return SHELL_EXIT_MAGIC | (code & 0xff);
 }
 
 
-
+// реализация help
+/*Идея:
+    *Игнорировать node
+    *Вывести список команд и краткое описание
+*/
 int builtin_help(ASTNode *node)
 {
     (void)node;

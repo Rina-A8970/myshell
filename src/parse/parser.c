@@ -1,3 +1,4 @@
+//парсер
 #include "parser.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -36,7 +37,7 @@ static void *px_realloc(void *ptr, size_t size)
     return p;
 }
 
-// strdup бывает не везде
+// strdup 
 static char *px_strdup(const char *s)
 {
     if (!s)
@@ -55,10 +56,10 @@ typedef struct Parser {
     LexError       *err;   // используем ту же структуру, что и лексер
 } Parser;
 
+// “посмотреть текущий токен, не съедая”.
 static const Token *parser_peek(const Parser *p)
 {
-    if (p->pos >= p->tokens->size)
-        return NULL;
+    if (p->pos >= p->tokens->size) return NULL;
     return &p->tokens->data[p->pos];
 }
 
@@ -69,6 +70,7 @@ static const Token *parser_peek(const Parser *p)
     return &p->tokens->data[p->pos - 1];
 } */
 
+// вернуть текущий токен и сдвинуть pos.
 static const Token *parser_advance(Parser *p)
 {
     const Token *t = parser_peek(p);
@@ -87,6 +89,7 @@ static const Token *parser_advance(Parser *p)
     return false;
 }*/
 
+//ошибки
 static void parser_set_error(Parser *p, SrcPos pos, const char *fmt, ...)
 {
     if (!p->err)
@@ -105,6 +108,7 @@ static void parser_set_error(Parser *p, SrcPos pos, const char *fmt, ...)
 
 // ----------------------------- AST утилиты -----------------------------
 
+// Создать новый ASTNode, нулевой, с выставленным kind и pos.
 static ASTNode *ast_new(ASTKind kind, SrcPos pos)
 {
     ASTNode *node = px_calloc(1, sizeof(ASTNode));
@@ -117,6 +121,7 @@ static ASTNode *ast_new(ASTKind kind, SrcPos pos)
 
 // ---------------------------- Парсер редиректов ----------------------------
 
+// отделяет операторы редиректа от остальных токенов.
 static bool token_is_redir_op(TokenType t)
 {
     switch (t) {
@@ -131,6 +136,7 @@ static bool token_is_redir_op(TokenType t)
     }
 }
 
+// переводит тип токена лексера в “смысловой” вид редиректа AST
 static RedirKind redir_kind_from_token(TokenType t)
 {
     switch (t) {
@@ -140,34 +146,36 @@ static RedirKind redir_kind_from_token(TokenType t)
     case T_ERR_GT:  return REDIR_ERR_TRUNC;
     case T_ERR_GTGT:return REDIR_ERR_APPEND;
     default:
-        // сюда попадать не должны
         return REDIR_OUTPUT_TRUNC;
     }
 }
 
+// Если на текущей позиции стоит редирект, распарсить его и добавить в cmd->redirs
 static bool parse_one_redir(Parser *p, ASTNode *cmd)
 {
     const Token *op_tok = parser_peek(p);
-    if (!op_tok || !token_is_redir_op(op_tok->type))
-        return false;
+    if (!op_tok || !token_is_redir_op(op_tok->type)) return false; // если не редирект
 
+    // сохраняем тип оператора и “съедаем” его.
     TokenType op_type = op_tok->type;
     parser_advance(p);
 
+    // строго требуем имя файла.
     const Token *filename_tok = parser_peek(p);
     if (!filename_tok || filename_tok->type != T_WORD) {
         parser_set_error(p, op_tok->pos, "ожидалось имя файла после оператора перенаправления");
         return false;
     }
-
     parser_advance(p);
 
     cmd->redirs = px_realloc(cmd->redirs, (cmd->redir_count + 1) * sizeof(Redir));
-    Redir *r = &cmd->redirs[cmd->redir_count++];
-    r->kind = redir_kind_from_token(op_type);
-    r->op_pos = op_tok->pos;
-    r->filename_pos = filename_tok->pos;
-    r->filename = px_strdup(filename_tok->lexeme ? filename_tok->lexeme : "");
+    Redir *r = &cmd->redirs[cmd->redir_count++]; // берём указатель на новый элемент и увеличиваем redir_count
+
+    // сохраняем
+    r->kind = redir_kind_from_token(op_type);//вид редиректа
+    r->op_pos = op_tok->pos; //пщзицию оператора
+    r->filename_pos = filename_tok->pos;// позицию файла
+    r->filename = px_strdup(filename_tok->lexeme ? filename_tok->lexeme : ""); // копию строки filename
 
     return true;
 }
@@ -181,7 +189,7 @@ static ASTNode *parse_command(Parser *p);
 static ASTNode *parse_simple_command(Parser *p);
 static ASTNode *parse_subshell(Parser *p);
 
-// list := and_or ( (';' | '&') [and_or] )*
+// Парсит последовательности, разделённые ; или &
 static ASTNode *parse_list(Parser *p)
 {
     ASTNode *node = parse_and_or(p);
@@ -201,7 +209,7 @@ static ASTNode *parse_list(Parser *p)
 
         // Хвостовой ';' или '&' перед EOL или ')':
         // ';' просто заканчивает список,
-        // '&' означает "запусти node в фоне" даже без rhs.
+        // '&' означает "запусти node в фоне" 
         const Token *next = parser_peek(p);
         if (!next || next->type == T_EOL || next->type == T_RPAREN) {
             if (background) {
@@ -214,7 +222,7 @@ static ASTNode *parse_list(Parser *p)
             break;
         }
 
-
+        // С обычным rhs:
         ASTNode *rhs = parse_and_or(p);
         if (!rhs) {
             ast_free(node);
@@ -231,7 +239,7 @@ static ASTNode *parse_list(Parser *p)
     return node;
 }
 
-// and_or := pipeline ( ('&&' | '||') pipeline )*
+// pipeline ( (&& или ||) pipeline )*
 static ASTNode *parse_and_or(Parser *p)
 {
     ASTNode *node = parse_pipeline(p);
@@ -376,7 +384,7 @@ static ASTNode *parse_simple_command(Parser *p)
     size_t argv_cap = 4;
     size_t argc = 0;
     char **argv = px_malloc(argv_cap * sizeof(char *));
-    // потом обеспечим argv[argc] = NULL
+    
 
     bool seen_word = false;
 
@@ -385,6 +393,7 @@ static ASTNode *parse_simple_command(Parser *p)
         if (!tok)
             break;
 
+        // WORD:
         if (tok->type == T_WORD) {
             parser_advance(p);
             if (argc >= argv_cap) {
@@ -396,6 +405,7 @@ static ASTNode *parse_simple_command(Parser *p)
             continue;
         }
 
+        // redir
         if (token_is_redir_op(tok->type)) {
             if (!parse_one_redir(p, node)) {
                 // parse_one_redir уже положил ошибку
@@ -411,6 +421,7 @@ static ASTNode *parse_simple_command(Parser *p)
         break;
     }
 
+    //ошибка если команды нет
     if (!seen_word) {
         parser_set_error(p, node->pos, "ожидалось имя команды");
         for (size_t i = 0; i < argc; ++i)
@@ -420,6 +431,7 @@ static ASTNode *parse_simple_command(Parser *p)
         return NULL;
     }
 
+    // финализация argv
     node->u.simple.argv = px_realloc(argv, (argc + 1) * sizeof(char *));
     node->u.simple.argc = argc;
     node->u.simple.argv[argc] = NULL;

@@ -1,13 +1,6 @@
 #pragma once
-/*
- * jobctl_internal.h
- *
- * Internal declarations for job control implementation.
- * Public consumers should include only jobctl.h.
- */
 
 #include "jobctl.h"
-
 #include <errno.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -22,12 +15,13 @@
 
 /* ----------------------------- Data types ----------------------------- */
 
+//один процесс
 typedef struct Proc {
     pid_t pid;
     bool  status_known;
-    bool  exited;      /* exited or signaled */
+    bool  exited;       
     bool  stopped;
-    int   last_status; /* raw wait status */
+    int   last_status;  
     struct Proc *next;
 } Proc;
 
@@ -38,31 +32,30 @@ struct Job {
     JobState state;
     char    *cmdline;
 
-    int      last_status; /* raw wait status (best-effort) */
-
+    int      last_status;  
     Proc    *procs;
     struct Job *prev, *next;
 };
 
-/* Opaque тип, наружу поля не торчат */
+ 
 typedef struct Job Job;
 
 /* ----------------------------- Globals ----------------------------- */
 
-extern Job  *g_jobs;
-extern int   g_next_id;
+extern Job  *g_jobs; // все джобс
+extern int   g_next_id; 
 
 extern int   g_current_id;
 extern int   g_prev_id;
 
-extern int            g_shell_terminal;
-extern pid_t          g_shell_pgid;
-extern struct termios g_shell_tmodes;
+extern int            g_shell_terminal; //fd терминала
+extern pid_t          g_shell_pgid; //process group shell’а
+extern struct termios g_shell_tmodes; //режимы терминала
 
 /* ----------------------------- Helpers ----------------------------- */
 
-const char *state_str(JobState st);
-int  shell_status_from_wait(int st);
+const char *state_str(JobState st); //Преобразует состояние job в строку
+int  shell_status_from_wait(int st); //Преобразует wait()-статус в shell-статус
 
 Job  *find_job_by_id(int id);
 Proc *find_proc(Job *j, pid_t pid);
@@ -72,11 +65,12 @@ void  unlink_job(Job *j);
 void  free_job(Job *j);
 Job  *last_job(void);
 
+//для +- джобов
 void  set_current(Job *j);
 void  ensure_current_valid(void);
 int   resolve_special_id(int id);
 
-void  recompute_job_state(Job *j);
+void  recompute_job_state(Job *j); //обновление состояния джоб
 
 void  give_terminal_to(pid_t pgid);
 void  take_terminal_back(void);

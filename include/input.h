@@ -10,7 +10,6 @@
  */
 char *input_readline(const char *prompt);
 
-/* Можно вызвать один раз при старте, но не обязательно (лениво инициализируется). */
 void input_shutdown(void);
 void input_history_print(void);
 

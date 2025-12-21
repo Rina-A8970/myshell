@@ -1,9 +1,5 @@
-#define _POSIX_C_SOURCE 200809L
-/*
- * builtins_history.c
- *
- * history: prints in-memory history (input.c owns persistence).
- */
+//печатает историю в памяти
+ 
 
 #include "builtins_internal.h"
 #include "input.h"

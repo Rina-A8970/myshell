@@ -1,53 +1,61 @@
-#define _POSIX_C_SOURCE 200809L
+// шелл
 #include "shell.h"
-
 #include "input.h"
 #include "lexer.h"
 #include "parser.h"
 #include "exec.h"
 #include "jobctl.h"
-
 #include <errno.h>
-#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "prompt.h"
 
-/*
- * ДОЛЖНО совпадать с тем, что возвращает builtin_exit().
- * Никаких exit() внутри builtin.
- */
+
 #define SHELL_EXIT_MAGIC 0x7f000000
 
-
-
-static void make_prompt(char *buf, size_t cap)
+/*static char *make_prompt(void)
 {
-    if (!buf || cap == 0) return;
+    char host[256] = "host";
+    (void)gethostname(host, sizeof(host));
 
-    // простой prompt: user:cwd$
-    const char *user = "user";
-    struct passwd *pw = getpwuid(getuid());
-    if (pw && pw->pw_name) user = pw->pw_name;
-
-    char cwd[256];
-    if (!getcwd(cwd, sizeof(cwd))) {
-        snprintf(cwd, sizeof(cwd), "?");
+    const char *user = getenv("USER");
+    if (!user)
+    {
+        struct passwd *pw = getpwuid(getuid());
+        user = (pw && pw->pw_name) ? pw->pw_name : "user";
     }
 
-    snprintf(buf, cap, "%s:%s$ ", user, cwd);
-}
+    char cwd[4096];
+    if (!getcwd(cwd, sizeof(cwd)))
+        strcpy(cwd, "?");
+
+    // Барби-розовый (hot pink-ish) + reset
+    const char *PINK = "\x1b[38;2;255;105;180m";
+    const char *RESET = "\x1b[0m";
+    const char *fmt = "%s%s@%s:%s$ %s";
+    int n = snprintf(NULL, 0, fmt, PINK, user, host, cwd, RESET);
+    if (n < 0)
+        return NULL;
+
+    char *p = malloc((size_t)n + 1);
+    if (!p)
+        return NULL;
+
+    snprintf(p, (size_t)n + 1, fmt, PINK, user, host, cwd, RESET);
+    return p;
+}*/
 
 int shell_run(void)
 {
     jobctl_init();
 
     for (;;) {
-        char prompt[512];
-        make_prompt(prompt, sizeof(prompt));
-
+        char prompt[1024];
+        prompt_build(prompt, sizeof(prompt));
         char *line = input_readline(prompt);
+
         if (!line) break; // EOF
 
         // пустая строка
@@ -56,9 +64,9 @@ int shell_run(void)
             continue;
         }
 
+        //лексер
         TokenVec tv;
         tokenvec_init(&tv);
-
         LexError err;
         memset(&err, 0, sizeof(err));
 
@@ -69,14 +77,13 @@ int shell_run(void)
             continue;
         }
 
-         
         if (tv.size == 1 && tv.data[0].type == T_EOL) {
             tokenvec_free(&tv);
             free(line);
             continue;
         }
 
-
+        //парсер
         ASTNode *root = parse_line_tokens(&tv, &err);
         if (!root) {
             fprintf(stderr, "parse error: %s\n", err.message);
@@ -87,7 +94,7 @@ int shell_run(void)
 
         int rc = execute_ast_with_cmdline(root, line);
 
-        // нормальная зачистка на каждой итерации
+        // зачистка на каждой итерации
         ast_free(root);
         tokenvec_free(&tv);
         free(line);
@@ -96,7 +103,6 @@ int shell_run(void)
         if ((rc & 0x7f000000) == SHELL_EXIT_MAGIC) {
             int code = rc & 0xff;
 
-            // СНАЧАЛА чистим все подсистемы:
             jobctl_shutdown();
             input_shutdown();
 
@@ -104,10 +110,7 @@ int shell_run(void)
         }
     }
 
-    // EOF: нормальный выход
     jobctl_shutdown();
     input_shutdown();
-    // jobctl_shutdown(); // если добавишь
-
     return 0;
 }

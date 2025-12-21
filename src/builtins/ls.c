@@ -1,12 +1,5 @@
-#define _POSIX_C_SOURCE 200809L
-/*
- * builtins_ls.c
- *
- * Minimal "ls" builtin (not a full coreutils clone):
- *  - supports: ls, ls -a, ls DIR, ls -a DIR
- *  - tty-only color output based on file type / executable bit
- */
 
+ 
 #include "builtins_internal.h"
 #include "builtins_util.h"
 

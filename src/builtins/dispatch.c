@@ -1,13 +1,5 @@
-#define _POSIX_C_SOURCE 200809L
-/*
- * builtins_dispatch.c
- *
- * - builtin_resolve: string -> enum BuiltinKind
- * - builtin_run: dispatch enum -> implementation
- *
- * This file is intentionally tiny so "what is a builtin" stays separate
- * from "how builtin X works".
- */
+// распознование и исполнение builtins
+
 
 #include "builtins.h"
 #include "builtins_internal.h"
@@ -18,18 +10,18 @@ BuiltinKind builtin_resolve(const char *name)
 {
     if (!name) return BUILTIN_NONE;
 
-    /* core */
+    // core 
     if (strcmp(name, "cd") == 0)      return BUILTIN_CD;
     if (strcmp(name, "pwd") == 0)     return BUILTIN_PWD;
     if (strcmp(name, "echo") == 0)    return BUILTIN_ECHO;
     if (strcmp(name, "exit") == 0)    return BUILTIN_EXIT;
     if (strcmp(name, "help") == 0)    return BUILTIN_HELP;
 
-    /* optional extras implemented */
+    //допы
     if (strcmp(name, "history") == 0) return BUILTIN_HISTORY;
     if (strcmp(name, "ls") == 0)      return BUILTIN_LS;
 
-    /* job control */
+    // job control
     if (strcmp(name, "jobs") == 0)    return BUILTIN_JOBS;
     if (strcmp(name, "fg") == 0)      return BUILTIN_FG;
     if (strcmp(name, "bg") == 0)      return BUILTIN_BG;

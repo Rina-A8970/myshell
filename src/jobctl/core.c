@@ -1,4 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
+// ядро job control
 #include "jobctl.h"
 #include <errno.h>
 #include <signal.h>
@@ -11,21 +11,20 @@
 #include <unistd.h>
 #include "jobctl_internal.h"
 
+Job *g_jobs = NULL; // двусвязный список job’ов
+int g_next_id = 1;  // счётчик id
 
+int g_current_id = 0;   /* '+' */
+int g_prev_id = 0;   /* '-' */
 
-Job  *g_jobs = NULL;      /* doubly-linked list */
-int   g_next_id = 1;
+int g_shell_terminal = -1; // fd терминала
+pid_t g_shell_pgid = -1;   // process group id shell’а.
+struct termios g_shell_tmodes; // сохранённые termios настройки shell’а.
 
-int   g_current_id = 0;   /* '+' */
-int   g_prev_id    = 0;   /* '-' */
+/* -----------------------------  хелпперы ----------------------------- */
 
-int            g_shell_terminal = -1;
-pid_t          g_shell_pgid     = -1;
-struct termios g_shell_tmodes;
-
-/* ----------------------------- Small helpers ----------------------------- */
-
- const char *state_str(JobState st) {
+// Преобразовать enum JobState в строку для печати
+const char *state_str(JobState st) {
     switch (st) {
         case JOB_RUNNING: return "Running";
         case JOB_STOPPED: return "Stopped";
@@ -34,31 +33,34 @@ struct termios g_shell_tmodes;
     return "?";
 }
 
- int shell_status_from_wait(int st) {
+//Превратить waitpid status в “shell-like exit code”
+int shell_status_from_wait(int st) {
     if (WIFEXITED(st))   return WEXITSTATUS(st);
     if (WIFSIGNALED(st)) return 128 + WTERMSIG(st);
     if (WIFSTOPPED(st))  return 128 + WSTOPSIG(st);
-#ifdef WIFCONTINUED
     if (WIFCONTINUED(st)) return 0;
-#endif
+
     return 1;
 }
 
 /* ----------------------------- Job list ----------------------------- */
 
- Job *find_job_by_id(int id) {
+// Найти job по её user-visible id
+Job *find_job_by_id(int id) {
     for (Job *j = g_jobs; j; j = j->next)
         if (j->id == id) return j;
     return NULL;
 }
 
- Proc *find_proc(Job *j, pid_t pid) {
+// Найти процесс внутри job по pid.
+Proc *find_proc(Job *j, pid_t pid) {
     for (Proc *p = j->procs; p; p = p->next)
         if (p->pid == pid) return p;
     return NULL;
 }
 
- Job *find_job_by_pid(pid_t pid) {
+// Найти job, которой принадлежит pid
+Job *find_job_by_pid(pid_t pid) {
     for (Job *j = g_jobs; j; j = j->next) {
         for (Proc *p = j->procs; p; p = p->next) {
             if (p->pid == pid) return j;
@@ -67,14 +69,16 @@ struct termios g_shell_tmodes;
     return NULL;
 }
 
- void unlink_job(Job *j) {
+// Вырезать job из двусвязного списка, не освобождая память
+void unlink_job(Job *j) {
     if (j->prev) j->prev->next = j->next;
     else g_jobs = j->next;
     if (j->next) j->next->prev = j->prev;
     j->prev = j->next = NULL;
 }
 
- void free_job(Job *j) {
+// Освободить всю память job
+void free_job(Job *j) {
     if (!j) return;
     free(j->cmdline);
     Proc *p = j->procs;
@@ -86,23 +90,21 @@ struct termios g_shell_tmodes;
     free(j);
 }
 
-/* Discard a job that failed to start (e.g., fork/pipe error).
- * Removes it from the job list and frees all owned resources.
- */
- void ensure_current_valid(void);
+void ensure_current_valid(void);
+// Удалить job, которая не стартовала нормально
 void jobctl_discard(Job *j) {
     if (!j) return;
     int dying = j->id;
     unlink_job(j);
     free_job(j);
 
-    if (g_current_id == dying) g_current_id = 0;
+    if (g_current_id == dying) g_current_id = 0; // поправить current/prev, чтобы они не ссылались на мёртвый id.
     if (g_prev_id == dying)    g_prev_id = 0;
     ensure_current_valid();
 }
 
-
- Job *last_job(void) {
+// Вернуть последний элемент списка (самый новый job)
+Job *last_job(void) {
     Job *t = g_jobs;
     if (!t) return NULL;
     while (t->next) t = t->next;
@@ -111,8 +113,8 @@ void jobctl_discard(Job *j) {
 
 /* ----------------------------- current / prev ----------------------------- */
 
-/* Set j as current (+). Old current becomes prev (-). */
- void set_current(Job *j) {
+// Сделать job текущей (+), а старую текущую сдвинуть в previous (-)
+void set_current(Job *j) {
     if (!j) return;
     if (g_current_id != j->id) {
         g_prev_id = g_current_id;
@@ -121,32 +123,39 @@ void jobctl_discard(Job *j) {
     }
 }
 
- void ensure_current_valid(void) {
-    /* If current disappeared, choose:
-       1) newest STOPPED
-       2) else newest RUNNING
-    */
+// Если current job исчезла, выбрать новую
+/*Идея:
+    *проверить, существует ли g_current_id
+    *если нет, просканировать список с хвоста
+    *выставить g_current_id, g_prev_id
+*/
+void ensure_current_valid(void) {
+
     Job *cur = (g_current_id ? find_job_by_id(g_current_id) : NULL);
     Job *prev = (g_prev_id ? find_job_by_id(g_prev_id) : NULL);
-
+    
     if (cur && prev && cur->id == prev->id) g_prev_id = 0;
-
-    if (cur) return; /* current is valid */
+    if (cur) return; //если текущая есть, то все ок
 
     int new_cur = 0, new_prev = 0;
 
-    /* scan from tail to head (newest first) */
+    // идем от последней добавленной задачи к первой
     for (Job *j = last_job(); j; j = j->prev) {
+        // Ищем остановленные задачи
         if (j->state == JOB_STOPPED) {
-            if (!new_cur) new_cur = j->id;
-            else { new_prev = j->id; break; }
+            if (!new_cur) new_cur = j->id; // делаем эту остановленную задачей current
+            else { new_prev = j->id; break;} // она становится previous
         }
     }
+    // ни одной остановленной задачи не найдено
     if (!new_cur) {
+        // идем от новых к старым.
         for (Job *j = last_job(); j; j = j->prev) {
+            // ищем запущенные задачи
             if (j->state == JOB_RUNNING) {
-                if (!new_cur) new_cur = j->id;
-                else { new_prev = j->id; break; }
+                if (!new_cur)
+                    new_cur = j->id; // Первая найденная running-задача становится текущей
+                else { new_prev = j->id; break;} // вторая предыдущей
             }
         }
     }
@@ -155,11 +164,12 @@ void jobctl_discard(Job *j) {
     g_prev_id = new_prev;
     if (g_prev_id == g_current_id) g_prev_id = 0;
 
-    (void)prev; /* prev auto-fixed by recompute above */
+    (void)prev;  
 }
 
- int resolve_special_id(int id) {
-    /* 0 => current (+), -1 => previous (-) */
+// Превратить специальные id в конкретный номер
+int resolve_special_id(int id) {
+    // 0 => current (+), -1 => previous (-) 
     ensure_current_valid();
     if (id == 0)  return g_current_id;
     if (id == -1) return g_prev_id;
@@ -168,31 +178,38 @@ void jobctl_discard(Job *j) {
 
 /* ----------------------------- Recompute job state ----------------------------- */
 
- void recompute_job_state(Job *j) {
+// Пересчёт состояния job
+void recompute_job_state(Job *j) {
     bool any_running = false;
     bool any_stopped = false;
     bool all_done = true;
 
+    // если процессов нет → DON
     if (!j->procs) {
         j->state = JOB_DONE;
         return;
     }
-
+    // пробежать все Proc
     for (Proc *p = j->procs; p; p = p->next) {
+        // если статус неизвестен → считать running
         if (!p->status_known) {
             all_done = false;
             any_running = true;
             continue;
         }
+        // если stopped → отмечаем any_stopped
         if (p->stopped) {
             all_done = false;
             any_stopped = true;
-        } else if (!p->exited) {
+        }
+        // если не exited → any_running
+        else if (!p->exited) {
             all_done = false;
             any_running = true;
         }
     }
 
+    // выбрать state
     if (all_done) j->state = JOB_DONE;
     else if (any_stopped && !any_running) j->state = JOB_STOPPED;
     else j->state = JOB_RUNNING;
@@ -200,42 +217,45 @@ void jobctl_discard(Job *j) {
 
 /* ----------------------------- TTY control ----------------------------- */
 
- void give_terminal_to(pid_t pgid) {
+// Сделать так, чтобы терминал “принадлежал” process group job’а.
+void give_terminal_to(pid_t pgid) {
     if (g_shell_terminal < 0) return;
     if (!isatty(g_shell_terminal)) return;
     if (pgid <= 0) return;
     (void)tcsetpgrp(g_shell_terminal, pgid);
 }
 
- void take_terminal_back(void) {
+// Вернуть терминал shell’у и восстановить termios режим
+void take_terminal_back(void) {
     if (g_shell_terminal < 0) return;
     if (!isatty(g_shell_terminal)) return;
-    if (g_shell_pgid > 0) (void)tcsetpgrp(g_shell_terminal, g_shell_pgid);
-    (void)tcsetattr(g_shell_terminal, TCSADRAIN, &g_shell_tmodes);
+    if (g_shell_pgid > 0) (void)tcsetpgrp(g_shell_terminal, g_shell_pgid);//tcsetpgrp возвращает “foreground process group” терминала
+    (void)tcsetattr(g_shell_terminal, TCSADRAIN, &g_shell_tmodes);        // tcsetattr возвращает настройки терминала
 }
 
 /* ----------------------------- Public API ----------------------------- */
 
+// Подготовить shell для job control:
 void jobctl_init(void) {
     g_shell_terminal = STDIN_FILENO;
 
     g_shell_pgid = getpid();
-    (void)setpgid(0, 0); /* best-effort: become process group leader */
+    (void)setpgid(0, 0); // shell становится лидером своей process group
 
+    // забирает терминал себе
     if (isatty(g_shell_terminal)) {
-        /* grab tty for shell pgrp */
         (void)tcsetpgrp(g_shell_terminal, g_shell_pgid);
         (void)tcgetattr(g_shell_terminal, &g_shell_tmodes);
     }
 
-    /* Shell ignores interactive job-control signals */
+    // игнорирует интерактивные сигналы
     signal(SIGINT,  SIG_IGN);
     signal(SIGQUIT, SIG_IGN);
     signal(SIGTSTP, SIG_IGN);
     signal(SIGTTIN, SIG_IGN);
     signal(SIGTTOU, SIG_IGN);
 
-    /* We'll reap manually via waitpid in jobctl_reap() / wait_foreground() */
+    // SIGCHLD оставлям дефолтным
     signal(SIGCHLD, SIG_DFL);
 }
  
@@ -249,10 +269,6 @@ void jobctl_shutdown(void)
     Job *j = g_jobs;
     while (j) {
         Job *n = j->next;
-
-        // если хочешь “культурно” прибить живые jobs перед выходом, можно так:
-        // if (j->pgid > 0) kill(-j->pgid, SIGHUP);
-
         free_job(j);
         j = n;
     }
@@ -262,8 +278,7 @@ void jobctl_shutdown(void)
     g_prev_id = 0;
 }
 
-
-
+// Создать запись job’а и вставить её в конец списк
 Job *jobctl_create(const char *cmdline, bool background) {
     Job *j = calloc(1, sizeof(*j));
     if (!j) return NULL;
@@ -275,21 +290,23 @@ Job *jobctl_create(const char *cmdline, bool background) {
     j->cmdline = cmdline ? strdup(cmdline) : NULL;
     j->last_status = 0;
 
-    /* insert at end (newest at tail) */
+    // вставка в конец
     if (!g_jobs) {
         g_jobs = j;
-    } else {
+    } 
+    else {
         Job *t = last_job();
         t->next = j;
         j->prev = t;
     }
 
-    /* new job becomes current */
+    /* new job bстановится текущей */
     set_current(j);
     ensure_current_valid();
     return j;
 }
 
+// Добавить процесс (pid) в job.
 void jobctl_add_pid(Job *j, pid_t pid) {
     if (!j || pid <= 0) return;
     Proc *p = calloc(1, sizeof(*p));
@@ -303,32 +320,27 @@ void jobctl_add_pid(Job *j, pid_t pid) {
     j->procs = p;
 }
 
+// фиксирует process group id job’а.
 void jobctl_set_pgid(Job *j, pid_t pgid) {
     if (!j) return;
     j->pgid = pgid;
 }
 
+//Геттеры
 int jobctl_job_id(const Job *j) { return j ? j->id : -1; }
 pid_t jobctl_job_pgid(const Job *j) { return j ? j->pgid : (pid_t)-1; }
 
-/* Reap all children status changes without blocking. */
-
-
-
-
-
-
-/* Wait for a foreground job until it stops or finishes. */
- void wait_foreground(Job *j) {
+// Ожидание fg job
+void wait_foreground(Job *j) {
     while (j && j->state == JOB_RUNNING) {
         int status = 0;
-        pid_t pid = waitpid(-j->pgid, &status, WUNTRACED);
+        pid_t pid = waitpid(-j->pgid, &status, WUNTRACED); // waitpid по группе
         if (pid < 0) {
             if (errno == EINTR) continue;
             break;
         }
 
-        Proc *p = find_proc(j, pid);
+        Proc *p = find_proc(j, pid); // найти Proc по pid
         if (p) {
             p->status_known = true;
             p->last_status = status;
@@ -339,12 +351,12 @@ pid_t jobctl_job_pgid(const Job *j) { return j ? j->pgid : (pid_t)-1; }
                 p->exited  = false;
             } else {
                 p->stopped = false;
-                p->exited  = true;
+                p->exited = true; // процесс больше не running
             }
         }
 
         recompute_job_state(j);
-        if (j->state == JOB_STOPPED) set_current(j);
+        if (j->state == JOB_STOPPED) set_current(j); //если STOPPED, set_current
     }
     ensure_current_valid();
 }

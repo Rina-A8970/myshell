@@ -1,6 +1,7 @@
 #include "parser.h"
 #include <stdlib.h>
 
+//освобождение
 void ast_free(ASTNode *node)
 {
     if (!node) return;
