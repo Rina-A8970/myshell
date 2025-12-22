@@ -43,25 +43,26 @@ void jobctl_reap(void) {
         }
 
         // Уведомление о завершении фоновой job
-        if (j->background && j->state == JOB_DONE) {
+        /*if (j->background && j->state == JOB_DONE) {
             fprintf(stderr, "[%d] %s  %s\n", j->id, state_str(j->state), j->cmdline ? j->cmdline : "");
-        }
+        }*/
     }
 
     // удаляем DONE jobs из списка
-    Job *j = g_jobs;
-    while (j) {
-        Job *n = j->next;
-        //если done
-        if (j->state == JOB_DONE) {
-            int dying = j->id;
-            unlink_job(j);
-            free_job(j);
-            if (g_current_id == dying) g_current_id = 0;
-            if (g_prev_id == dying)    g_prev_id = 0;
-        }
-        j = n;
-    }
-
+    //Job *j = g_jobs;
+    /* while (j) {
+         Job *n = j->next;
+         //если done
+         if (j->state == JOB_DONE) {
+             int dying = j->id;
+             unlink_job(j);
+             free_job(j);
+             if (g_current_id == dying) g_current_id = 0;
+             if (g_prev_id == dying)    g_prev_id = 0;
+             j = n;
+         }*/
     ensure_current_valid();
+        
 }
+
+  

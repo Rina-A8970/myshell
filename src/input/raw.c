@@ -181,13 +181,13 @@ char *input_readline_raw(const char *prompt) {
                 if (b2 == 'D') { if (cur>0) cur--; term_redraw(prompt, buf, len, cur); continue; } /* left */
                 if (b2 == 'C') { if (cur<len) cur++; term_redraw(prompt, buf, len, cur); continue; } /* right */
                 if (b2 == 'A')
-                { /* up */
+                { // up 
                     const char *h = history_prev();
                     set_buf_to_history(prompt, buf, &len, &cur, h);
                     continue;
                 }
                 if (b2 == 'B')
-                { /* down */
+                { // down 
                     const char *h = history_next();
                     set_buf_to_history(prompt, buf, &len, &cur, h);
                     continue;

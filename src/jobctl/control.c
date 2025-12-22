@@ -7,8 +7,9 @@ int jobctl_fg(int job_id) {
     jobctl_reap(); //обновляем таблицу jobs
 
     int rid = resolve_special_id(job_id); // превращает ввод пользователя в конкретный id
-    
-    // если нечего поднимать на fg 
+
+    // если нечего поднимать на fg
+    if (rid == 0)
     {
         fprintf(stderr, "fg: no current job\n");
         return 1;

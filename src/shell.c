@@ -56,6 +56,8 @@ int shell_run(void)
         prompt_build(prompt, sizeof(prompt));
         char *line = input_readline(prompt);
 
+        //fprintf(stderr, "DBG INPUT: [%s]\n", line);
+
         if (!line) break; // EOF
 
         // пустая строка

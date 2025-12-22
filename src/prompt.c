@@ -30,11 +30,7 @@ void prompt_build(char *buf, size_t cap)
 {
     if (!buf || cap == 0)
         return;
-
-    /* Ключевой момент:
-       prompt “красивый” только когда мы в интерактиве.
-       Мы рисуем prompt в STDERR (raw-редактор тоже рисует туда),
-       поэтому проверяем STDERR + STDIN как tty. */
+        
     int interactive = isatty(STDIN_FILENO) && isatty(STDERR_FILENO);
 
     char host[128];
@@ -56,13 +52,11 @@ void prompt_build(char *buf, size_t cap)
     const char *user = env_or("USER", "user");
     const char *base = path_basename(cwd);
 
-    /* “Скелет” промпта как у подруги: user@host:dir$ */
     char plain[1024];
     snprintf(plain, sizeof(plain), "%s@%s:%s$ ", user, host, base);
 
     if (interactive)
     {
-        /* Важно: reset в конце, чтобы стиль не “тёк” дальше по выводу */
         snprintf(buf, cap,
                  "\x1b[1m"                /* bold */
                  "\x1b[3m"                /* italic */
@@ -72,8 +66,7 @@ void prompt_build(char *buf, size_t cap)
                  plain);
     }
     else
-    {
-        /* Не-tty: никаких ESC, только текст */
+    {    
         snprintf(buf, cap, "%s", plain);
     }
 }
