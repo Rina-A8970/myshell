@@ -30,7 +30,7 @@ void prompt_build(char *buf, size_t cap)
 {
     if (!buf || cap == 0)
         return;
-        
+
     int interactive = isatty(STDIN_FILENO) && isatty(STDERR_FILENO);
 
     char host[128];
@@ -66,7 +66,7 @@ void prompt_build(char *buf, size_t cap)
                  plain);
     }
     else
-    {    
+    {
         snprintf(buf, cap, "%s", plain);
     }
 }

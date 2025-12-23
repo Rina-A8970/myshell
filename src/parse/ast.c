@@ -1,19 +1,23 @@
 #include "parser.h"
 #include <stdlib.h>
 
-//освобождение
+// освобождение
 void ast_free(ASTNode *node)
 {
-    if (!node) return;
+    if (!node)
+        return;
 
-    for (size_t i = 0; i < node->redir_count; ++i) {
+    for (size_t i = 0; i < node->redir_count; ++i)
+    {
         free(node->redirs[i].filename);
     }
     free(node->redirs);
 
-    switch (node->kind) {
+    switch (node->kind)
+    {
     case AST_SIMPLE:
-        for (size_t i = 0; i < node->u.simple.argc; ++i) free(node->u.simple.argv[i]);
+        for (size_t i = 0; i < node->u.simple.argc; ++i)
+            free(node->u.simple.argv[i]);
         free(node->u.simple.argv);
         break;
     case AST_SUBSHELL:

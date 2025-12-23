@@ -12,7 +12,6 @@
 #include <unistd.h>
 #include "prompt.h"
 
-
 #define SHELL_EXIT_MAGIC 0x7f000000
 
 /*static char *make_prompt(void)
@@ -51,43 +50,49 @@ int shell_run(void)
 {
     jobctl_init();
 
-    for (;;) {
+    for (;;)
+    {
         char prompt[1024];
         prompt_build(prompt, sizeof(prompt));
         char *line = input_readline(prompt);
 
-        //fprintf(stderr, "DBG INPUT: [%s]\n", line);
+        // fprintf(stderr, "DBG INPUT: [%s]\n", line);
 
-        if (!line) break; // EOF
+        if (!line)
+            break; // EOF
 
         // пустая строка
-        if (line[0] == '\0') {
+        if (line[0] == '\0')
+        {
             free(line);
             continue;
         }
 
-        //лексер
+        // лексер
         TokenVec tv;
         tokenvec_init(&tv);
         LexError err;
         memset(&err, 0, sizeof(err));
 
-        if (lex_line(line, &tv, &err) != 0) {
+        if (lex_line(line, &tv, &err) != 0)
+        {
             fprintf(stderr, "lex error: %s\n", err.message);
             tokenvec_free(&tv);
             free(line);
             continue;
         }
 
-        if (tv.size == 1 && tv.data[0].type == T_EOL) {
+        if (tv.size == 1 && tv.data[0].type == T_EOL)
+        {
             tokenvec_free(&tv);
             free(line);
             continue;
         }
 
-        //парсер
+        // парсер
         ASTNode *root = parse_line_tokens(&tv, &err);
-        if (!root) {
+        if (!root)
+        {
             fprintf(stderr, "parse error: %s\n", err.message);
             tokenvec_free(&tv);
             free(line);
@@ -102,7 +107,8 @@ int shell_run(void)
         free(line);
 
         // мягкий выход (после cleanup текущей команды)
-        if ((rc & 0x7f000000) == SHELL_EXIT_MAGIC) {
+        if ((rc & 0x7f000000) == SHELL_EXIT_MAGIC)
+        {
             int code = rc & 0xff;
 
             jobctl_shutdown();

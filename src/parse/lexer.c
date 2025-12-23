@@ -489,7 +489,7 @@ int lex_line(const char *input, TokenVec *out_tokens, LexError *error)
         char *word_buffer = NULL;
         size_t word_length = 0;
         size_t word_capacity = 0;
-        bool has_word = false;             // фиксируем факт "есть слово", даже если лексема пустая
+        bool has_word = false; // фиксируем факт "есть слово", даже если лексема пустая
         SrcPos word_start_pos = cursor_pos(&cursor);
 
         for (;;)

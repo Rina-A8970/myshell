@@ -1,4 +1,4 @@
-//парсер
+// парсер
 #include "parser.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -10,7 +10,8 @@
 static void *px_malloc(size_t size)
 {
     void *p = malloc(size);
-    if (!p) {
+    if (!p)
+    {
         fprintf(stderr, "minishell-parser: out of memory while malloc(%zu)\n", size);
         abort();
     }
@@ -20,7 +21,8 @@ static void *px_malloc(size_t size)
 static void *px_calloc(size_t n, size_t size)
 {
     void *p = calloc(n, size);
-    if (!p) {
+    if (!p)
+    {
         fprintf(stderr, "minishell-parser: out of memory while calloc(%zu,%zu)\n", n, size);
         abort();
     }
@@ -30,14 +32,14 @@ static void *px_calloc(size_t n, size_t size)
 static void *px_realloc(void *ptr, size_t size)
 {
     void *p = realloc(ptr, size);
-    if (!p) {
+    if (!p)
+    {
         fprintf(stderr, "minishell-parser: out of memory while realloc(%zu)\n", size);
         abort();
     }
     return p;
 }
 
-// strdup 
 static char *px_strdup(const char *s)
 {
     if (!s)
@@ -50,16 +52,18 @@ static char *px_strdup(const char *s)
 
 // ---------------------- Внутреннее состояние парсера ----------------------
 
-typedef struct Parser {
+typedef struct Parser
+{
     const TokenVec *tokens;
-    size_t          pos;   // индекс текущего токена
-    LexError       *err;   // используем ту же структуру, что и лексер
+    size_t pos;    // индекс текущего токена
+    LexError *err; // используем ту же структуру, что и лексер
 } Parser;
 
 // “посмотреть текущий токен, не съедая”.
 static const Token *parser_peek(const Parser *p)
 {
-    if (p->pos >= p->tokens->size) return NULL;
+    if (p->pos >= p->tokens->size)
+        return NULL;
     return &p->tokens->data[p->pos];
 }
 
@@ -89,7 +93,7 @@ static const Token *parser_advance(Parser *p)
     return false;
 }*/
 
-//ошибки
+// ошибки
 static void parser_set_error(Parser *p, SrcPos pos, const char *fmt, ...)
 {
     if (!p->err)
@@ -113,7 +117,7 @@ static ASTNode *ast_new(ASTKind kind, SrcPos pos)
 {
     ASTNode *node = px_calloc(1, sizeof(ASTNode));
     node->kind = kind;
-    node->pos  = pos;
+    node->pos = pos;
     node->redirs = NULL;
     node->redir_count = 0;
     return node;
@@ -121,10 +125,11 @@ static ASTNode *ast_new(ASTKind kind, SrcPos pos)
 
 // ---------------------------- Парсер редиректов ----------------------------
 
-// отделяет операторы редиректа от остальных токенов.
+// операторы редиректа 
 static bool token_is_redir_op(TokenType t)
 {
-    switch (t) {
+    switch (t)
+    {
     case T_LT:
     case T_GT:
     case T_GTGT:
@@ -136,15 +141,21 @@ static bool token_is_redir_op(TokenType t)
     }
 }
 
-// переводит тип токена лексера в “смысловой” вид редиректа AST
+// переводит тип токена лексера в смысловой вид редиректа AST
 static RedirKind redir_kind_from_token(TokenType t)
 {
-    switch (t) {
-    case T_LT:      return REDIR_INPUT;
-    case T_GT:      return REDIR_OUTPUT_TRUNC;
-    case T_GTGT:    return REDIR_OUTPUT_APPEND;
-    case T_ERR_GT:  return REDIR_ERR_TRUNC;
-    case T_ERR_GTGT:return REDIR_ERR_APPEND;
+    switch (t)
+    {
+    case T_LT:
+        return REDIR_INPUT;
+    case T_GT:
+        return REDIR_OUTPUT_TRUNC;
+    case T_GTGT:
+        return REDIR_OUTPUT_APPEND;
+    case T_ERR_GT:
+        return REDIR_ERR_TRUNC;
+    case T_ERR_GTGT:
+        return REDIR_ERR_APPEND;
     default:
         return REDIR_OUTPUT_TRUNC;
     }
@@ -154,7 +165,8 @@ static RedirKind redir_kind_from_token(TokenType t)
 static bool parse_one_redir(Parser *p, ASTNode *cmd)
 {
     const Token *op_tok = parser_peek(p);
-    if (!op_tok || !token_is_redir_op(op_tok->type)) return false; // если не редирект
+    if (!op_tok || !token_is_redir_op(op_tok->type))
+        return false; // если не редирект
 
     // сохраняем тип оператора и “съедаем” его.
     TokenType op_type = op_tok->type;
@@ -162,7 +174,8 @@ static bool parse_one_redir(Parser *p, ASTNode *cmd)
 
     // строго требуем имя файла.
     const Token *filename_tok = parser_peek(p);
-    if (!filename_tok || filename_tok->type != T_WORD) {
+    if (!filename_tok || filename_tok->type != T_WORD)
+    {
         parser_set_error(p, op_tok->pos, "ожидалось имя файла после оператора перенаправления");
         return false;
     }
@@ -172,9 +185,9 @@ static bool parse_one_redir(Parser *p, ASTNode *cmd)
     Redir *r = &cmd->redirs[cmd->redir_count++]; // берём указатель на новый элемент и увеличиваем redir_count
 
     // сохраняем
-    r->kind = redir_kind_from_token(op_type);//вид редиректа
-    r->op_pos = op_tok->pos; //пщзицию оператора
-    r->filename_pos = filename_tok->pos;// позицию файла
+    r->kind = redir_kind_from_token(op_type);                                  // вид редиректа
+    r->op_pos = op_tok->pos;                                                   // пщзицию оператора
+    r->filename_pos = filename_tok->pos;                                       // позицию файла
     r->filename = px_strdup(filename_tok->lexeme ? filename_tok->lexeme : ""); // копию строки filename
 
     return true;
@@ -196,7 +209,8 @@ static ASTNode *parse_list(Parser *p)
     if (!node)
         return NULL;
 
-    for (;;) {
+    for (;;)
+    {
         const Token *tok = parser_peek(p);
         if (!tok)
             break;
@@ -209,10 +223,12 @@ static ASTNode *parse_list(Parser *p)
 
         // Хвостовой ';' или '&' перед EOL или ')':
         // ';' просто заканчивает список,
-        // '&' означает "запусти node в фоне" 
+        // '&' означает "запусти node в фоне"
         const Token *next = parser_peek(p);
-        if (!next || next->type == T_EOL || next->type == T_RPAREN) {
-            if (background) {
+        if (!next || next->type == T_EOL || next->type == T_RPAREN)
+        {
+            if (background)
+            {
                 ASTNode *list_node = ast_new(AST_LIST, tok->pos);
                 list_node->u.list.left = node;
                 list_node->u.list.right = NULL;
@@ -224,7 +240,8 @@ static ASTNode *parse_list(Parser *p)
 
         // С обычным rhs:
         ASTNode *rhs = parse_and_or(p);
-        if (!rhs) {
+        if (!rhs)
+        {
             ast_free(node);
             return NULL;
         }
@@ -246,7 +263,8 @@ static ASTNode *parse_and_or(Parser *p)
     if (!node)
         return NULL;
 
-    for (;;) {
+    for (;;)
+    {
         const Token *tok = parser_peek(p);
         if (!tok)
             break;
@@ -258,7 +276,8 @@ static ASTNode *parse_and_or(Parser *p)
         parser_advance(p);
 
         ASTNode *rhs = parse_pipeline(p);
-        if (!rhs) {
+        if (!rhs)
+        {
             ast_free(node);
             return NULL;
         }
@@ -280,7 +299,8 @@ static ASTNode *parse_pipeline(Parser *p)
     if (!node)
         return NULL;
 
-    for (;;) {
+    for (;;)
+    {
         const Token *tok = parser_peek(p);
         if (!tok)
             break;
@@ -292,7 +312,8 @@ static ASTNode *parse_pipeline(Parser *p)
         parser_advance(p);
 
         ASTNode *rhs = parse_command(p);
-        if (!rhs) {
+        if (!rhs)
+        {
             ast_free(node);
             return NULL;
         }
@@ -311,29 +332,35 @@ static ASTNode *parse_pipeline(Parser *p)
 static ASTNode *parse_command(Parser *p)
 {
     const Token *tok = parser_peek(p);
-    if (!tok) {
-        parser_set_error(p, (SrcPos){0,0,0}, "ожидалась команда");
+    if (!tok)
+    {
+        parser_set_error(p, (SrcPos){0, 0, 0}, "ожидалась команда");
         return NULL;
     }
 
     ASTNode *node = NULL;
 
-    if (tok->type == T_LPAREN) {
+    if (tok->type == T_LPAREN)
+    {
         node = parse_subshell(p);
         if (!node)
             return NULL;
 
         // после подкоманды допустимы редиректы: (cmd) > out
-        while (true) {
+        while (true)
+        {
             const Token *t = parser_peek(p);
             if (!t || !token_is_redir_op(t->type))
                 break;
-            if (!parse_one_redir(p, node)) {
+            if (!parse_one_redir(p, node))
+            {
                 ast_free(node);
                 return NULL;
             }
         }
-    } else {
+    }
+    else
+    {
         node = parse_simple_command(p);
         if (!node)
             return NULL;
@@ -346,8 +373,9 @@ static ASTNode *parse_command(Parser *p)
 static ASTNode *parse_subshell(Parser *p)
 {
     const Token *lpar = parser_peek(p);
-    if (!lpar || lpar->type != T_LPAREN) {
-        parser_set_error(p, lpar ? lpar->pos : (SrcPos){0,0,0}, "ожидалась '('");
+    if (!lpar || lpar->type != T_LPAREN)
+    {
+        parser_set_error(p, lpar ? lpar->pos : (SrcPos){0, 0, 0}, "ожидалась '('");
         return NULL;
     }
     parser_advance(p);
@@ -357,7 +385,8 @@ static ASTNode *parse_subshell(Parser *p)
         return NULL;
 
     const Token *rpar = parser_peek(p);
-    if (!rpar || rpar->type != T_RPAREN) {
+    if (!rpar || rpar->type != T_RPAREN)
+    {
         parser_set_error(p, rpar ? rpar->pos : lpar->pos, "ожидалась ')'");
         ast_free(body);
         return NULL;
@@ -374,8 +403,9 @@ static ASTNode *parse_subshell(Parser *p)
 static ASTNode *parse_simple_command(Parser *p)
 {
     const Token *first_tok = parser_peek(p);
-    if (!first_tok) {
-        parser_set_error(p, (SrcPos){0,0,0}, "ожидалась команда");
+    if (!first_tok)
+    {
+        parser_set_error(p, (SrcPos){0, 0, 0}, "ожидалась команда");
         return NULL;
     }
 
@@ -384,19 +414,21 @@ static ASTNode *parse_simple_command(Parser *p)
     size_t argv_cap = 4;
     size_t argc = 0;
     char **argv = px_malloc(argv_cap * sizeof(char *));
-    
 
     bool seen_word = false;
 
-    for (;;) {
+    for (;;)
+    {
         const Token *tok = parser_peek(p);
         if (!tok)
             break;
 
         // WORD:
-        if (tok->type == T_WORD) {
+        if (tok->type == T_WORD)
+        {
             parser_advance(p);
-            if (argc >= argv_cap) {
+            if (argc >= argv_cap)
+            {
                 argv_cap *= 2;
                 argv = px_realloc(argv, argv_cap * sizeof(char *));
             }
@@ -406,8 +438,10 @@ static ASTNode *parse_simple_command(Parser *p)
         }
 
         // redir
-        if (token_is_redir_op(tok->type)) {
-            if (!parse_one_redir(p, node)) {
+        if (token_is_redir_op(tok->type))
+        {
+            if (!parse_one_redir(p, node))
+            {
                 // parse_one_redir уже положил ошибку
                 for (size_t i = 0; i < argc; ++i)
                     free(argv[i]);
@@ -421,8 +455,9 @@ static ASTNode *parse_simple_command(Parser *p)
         break;
     }
 
-    //ошибка если команды нет
-    if (!seen_word) {
+    // ошибка если команды нет
+    if (!seen_word)
+    {
         parser_set_error(p, node->pos, "ожидалось имя команды");
         for (size_t i = 0; i < argc; ++i)
             free(argv[i]);
@@ -448,8 +483,8 @@ ASTNode *parse_line_tokens(const TokenVec *tokens, LexError *err)
 
     Parser p = {
         .tokens = tokens,
-        .pos    = 0,
-        .err    = err,
+        .pos = 0,
+        .err = err,
     };
 
     ASTNode *root = NULL;
@@ -464,7 +499,8 @@ ASTNode *parse_line_tokens(const TokenVec *tokens, LexError *err)
         return NULL;
 
     const Token *end = parser_peek(&p);
-    if (end && end->type != T_EOL) {
+    if (end && end->type != T_EOL)
+    {
         parser_set_error(&p, end->pos, "неожиданный токен \"%s\" после команды",
                          token_type_name(end->type));
         ast_free(root);

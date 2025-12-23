@@ -1,5 +1,5 @@
 
- 
+
 #include "builtins_internal.h"
 #include "builtins_util.h"
 
@@ -11,38 +11,47 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-int builtin_ls(ASTNode *node)
-{
+int builtin_ls(ASTNode *node){
     char **argv = node->u.simple.argv;
     int argc = (int)node->u.simple.argc;
 
     int show_all = 0;
     const char *path = ".";
 
-    for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "-a") == 0) { show_all = 1; continue; }
+    for (int i = 1; i < argc; ++i)
+    {
+        if (strcmp(argv[i], "-a") == 0)
+        {
+            show_all = 1;
+            continue;
+        }
         path = argv[i];
     }
 
     DIR *d = opendir(path);
-    if (!d) {
+    if (!d)
+    {
         fprintf(stderr, "ls: %s: %s\n", path, strerror(errno));
         return 1;
     }
 
     struct dirent *ent;
-    while ((ent = readdir(d)) != NULL) {
+    while ((ent = readdir(d)) != NULL)
+    {
         const char *name = ent->d_name;
-        if (!show_all && name[0] == '.') continue;
+        if (!show_all && name[0] == '.')
+            continue;
 
         char full[PATH_MAX];
-        if (snprintf(full, sizeof(full), "%s/%s", path, name) >= (int)sizeof(full)) {
+        if (snprintf(full, sizeof(full), "%s/%s", path, name) >= (int)sizeof(full))
+        {
             puts(name);
             continue;
         }
 
         struct stat st;
-        if (lstat(full, &st) < 0) {
+        if (lstat(full, &st) < 0)
+        {
             puts(name);
             continue;
         }

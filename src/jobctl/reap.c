@@ -2,19 +2,23 @@
 #include "jobctl_internal.h"
 
 // Неблокирующе собрать все изменения статуса дочерних процессов и обновить таблицу job’ов
-void jobctl_reap(void) {
+void jobctl_reap(void){
     int status = 0;
 
     // собираем все события
-    for (;;) {
+    for (;;)
+    {
         pid_t pid = waitpid(-1, &status, WNOHANG | WUNTRACED | WCONTINUED);
-        if (pid <= 0) break;
+        if (pid <= 0)
+            break;
 
         Job *j = find_job_by_pid(pid); // ищем job, которой принадлежит этот pid
-        if (!j) continue;
+        if (!j)
+            continue;
 
         Proc *p = find_proc(j, pid); // находим конкретный Proc внутри job.
-        if (!p) continue;
+        if (!p)
+            continue;
 
         // Фиксируем статус
         p->status_known = true;
@@ -22,23 +26,27 @@ void jobctl_reap(void) {
         j->last_status = status;
 
         // процесс остановился
-        if (WIFSTOPPED(status)) {
+        if (WIFSTOPPED(status))
+        {
             p->stopped = true;
-            p->exited  = false;
+            p->exited = false;
             recompute_job_state(j);
-            if (j->state == JOB_STOPPED) set_current(j); //становится текущей
+            if (j->state == JOB_STOPPED)
+                set_current(j); // становится текущей
         }
 
         // процесс продолжился
-        else if (WIFCONTINUED(status)) {
+        else if (WIFCONTINUED(status))
+        {
             p->stopped = false;
-            p->exited  = false;
+            p->exited = false;
             recompute_job_state(j);
         }
         // процесс завершился
-        else {
+        else
+        {
             p->stopped = false;
-            p->exited  = true;
+            p->exited = true;
             recompute_job_state(j);
         }
 
@@ -49,7 +57,7 @@ void jobctl_reap(void) {
     }
 
     // удаляем DONE jobs из списка
-    //Job *j = g_jobs;
+    // Job *j = g_jobs;
     /* while (j) {
          Job *n = j->next;
          //если done
@@ -62,7 +70,4 @@ void jobctl_reap(void) {
              j = n;
          }*/
     ensure_current_valid();
-        
 }
-
-  

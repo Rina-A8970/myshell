@@ -3,8 +3,8 @@
 #include "jobctl_internal.h"
 
 // сделать job foregroun
-int jobctl_fg(int job_id) {
-    jobctl_reap(); //обновляем таблицу jobs
+int jobctl_fg(int job_id){
+    jobctl_reap(); // обновляем таблицу jobs
 
     int rid = resolve_special_id(job_id); // превращает ввод пользователя в конкретный id
 
@@ -17,7 +17,8 @@ int jobctl_fg(int job_id) {
 
     // если id неправильный
     Job *j = find_job_by_id(rid);
-    if (!j) {
+    if (!j)
+    {
         fprintf(stderr, "fg: no such job\n");
         return 1;
     }
@@ -28,9 +29,12 @@ int jobctl_fg(int job_id) {
     give_terminal_to(j->pgid); // терминал теперь принадлежит группе процессов job’а.
 
     // job была остановлена
-    if (j->state == JOB_STOPPED) {
-        if (kill(-j->pgid, SIGCONT) < 0) perror("kill(SIGCONT)");
-        for (Proc *p = j->procs; p; p = p->next) p->stopped = false;
+    if (j->state == JOB_STOPPED)
+    {
+        if (kill(-j->pgid, SIGCONT) < 0)
+            perror("kill(SIGCONT)");
+        for (Proc *p = j->procs; p; p = p->next)
+            p->stopped = false;
         j->state = JOB_RUNNING;
     }
 
@@ -39,9 +43,10 @@ int jobctl_fg(int job_id) {
     take_terminal_back(); // возвращаем терминал обратно shell’у
 
     // если job завершилась
-    if (j->state == JOB_DONE) {
+    if (j->state == JOB_DONE)
+    {
         int st = shell_status_from_wait(j->last_status); // вычисляем статус в формате shell (exitcode или 128+signal)
-        jobctl_reap();  
+        jobctl_reap();
         return st;
     }
 
@@ -50,20 +55,22 @@ int jobctl_fg(int job_id) {
 }
 
 // Продолжить job в фоне:
-int jobctl_bg(int job_id) {
-    jobctl_reap(); //обновляем таблицу jobs
+int jobctl_bg(int job_id){
+    jobctl_reap(); // обновляем таблицу jobs
 
     int rid = resolve_special_id(job_id); //// превращает ввод пользователя в конкретный id
 
     // если нечего поднимать на bg
-    if (rid == 0) {
+    if (rid == 0)
+    {
         fprintf(stderr, "bg: no current job\n");
         return 1;
     }
 
     // если id неправильный
     Job *j = find_job_by_id(rid);
-    if (!j) {
+    if (!j)
+    {
         fprintf(stderr, "bg: no such job\n");
         return 1;
     }
@@ -72,9 +79,12 @@ int jobctl_bg(int job_id) {
     j->background = true;
 
     // job была остановлена
-    if (j->state == JOB_STOPPED) {
-        if (kill(-j->pgid, SIGCONT) < 0) perror("kill(SIGCONT)");
-        for (Proc *p = j->procs; p; p = p->next) p->stopped = false;
+    if (j->state == JOB_STOPPED)
+    {
+        if (kill(-j->pgid, SIGCONT) < 0)
+            perror("kill(SIGCONT)");
+        for (Proc *p = j->procs; p; p = p->next)
+            p->stopped = false;
         j->state = JOB_RUNNING;
     }
 
@@ -83,42 +93,51 @@ int jobctl_bg(int job_id) {
 }
 
 // Послать сигнал job’у (всей process group).
-int jobctl_kill_job(int job_id, int sig) {
+int jobctl_kill_job(int job_id, int sig){
     jobctl_reap();
 
     int rid = resolve_special_id(job_id);
-    if (rid == 0) {
+    if (rid == 0)
+    {
         fprintf(stderr, "kill: no current job\n");
         return 1;
     }
 
     Job *j = find_job_by_id(rid);
-    if (!j) {
+    if (!j)
+    {
         fprintf(stderr, "kill: no such job\n");
         return 1;
     }
 
-    if (j->pgid <= 0) return 1; //без pgid мы не можем адресовать группу
+    if (j->pgid <= 0)
+        return 1; // без pgid мы не можем адресовать группу
 
     /* Если job остановлена, а мы посылаем “убивающий” сигнал,
        то надо сначала (или сразу после) разбудить SIGCONT,
        иначе она может так и остаться Stopped. */
-    if (j->state == JOB_STOPPED && sig != SIGSTOP && sig != SIGTSTP && sig != SIGCONT) {
+    if (j->state == JOB_STOPPED && sig != SIGSTOP && sig != SIGTSTP && sig != SIGCONT)
+    {
         /* Сначала отправляем целевой сигнал */
-        if (kill(-j->pgid, sig) < 0) {
+        if (kill(-j->pgid, sig) < 0)
+        {
             perror("kill");
             return 1;
         }
-        // Потом будим 
-        if (kill(-j->pgid, SIGCONT) < 0) {
+        // Потом будим
+        if (kill(-j->pgid, SIGCONT) < 0)
+        {
             perror("kill(SIGCONT)");
         }
-        for (Proc *p = j->procs; p; p = p->next) p->stopped = false;
+        for (Proc *p = j->procs; p; p = p->next)
+            p->stopped = false;
         j->state = JOB_RUNNING; // обновляем состояние таблицы
     }
     // в остальных случаях
-    else {
-        if (kill(-j->pgid, sig) < 0) {
+    else
+    {
+        if (kill(-j->pgid, sig) < 0)
+        {
             perror("kill");
             return 1;
         }

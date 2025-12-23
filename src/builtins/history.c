@@ -1,5 +1,4 @@
-//печатает историю в памяти
- 
+// печатает историю в памяти
 
 #include "builtins_internal.h"
 #include "input.h"

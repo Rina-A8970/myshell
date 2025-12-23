@@ -5,10 +5,11 @@
 #include "parser.h"
 #include <stdio.h>
 
-//печать отчтупов
+// печать отчтупов
 static void print_indent(FILE *out, int indent)
 {
-    for (int i = 0; i < indent; ++i) fputs("  ", out);
+    for (int i = 0; i < indent; ++i)
+        fputs("  ", out);
 }
 
 // Преобразовать enum RedirKind в строку-оператор
@@ -31,7 +32,8 @@ static const char *redir_kind_name(RedirKind k)
 }
 
 // Рекурсивно распечатать AST
-void ast_dump(const ASTNode *node, FILE *out, int indent){
+void ast_dump(const ASTNode *node, FILE *out, int indent)
+{
     if (!node)
     {
         print_indent(out, indent);
@@ -40,7 +42,7 @@ void ast_dump(const ASTNode *node, FILE *out, int indent){
     }
     print_indent(out, indent);
 
-    //вид AST
+    // вид AST
     switch (node->kind)
     {
     case AST_SIMPLE:
