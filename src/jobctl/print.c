@@ -1,6 +1,24 @@
 // Распечатать список всех job’ов
 #include "jobctl.h"
 #include "jobctl_internal.h"
+#include <sys/wait.h> 
+
+static const char *job_display_state(const Job *j)
+{
+    if (!j)
+        return "?";
+    if (j->state != JOB_DONE)
+        return state_str(j->state);
+
+    for (Proc *p = j->procs; p; p = p->next)
+    {
+        if (p->status_known && WIFSIGNALED(p->last_status))
+        {
+            return "Terminated";
+        }
+    }
+    return "Done";
+}
 
 //  печать job’ов
 void jobctl_print_jobs(void) {
@@ -12,7 +30,15 @@ void jobctl_print_jobs(void) {
         if (j->id == g_current_id) mark = '+';
         else if (j->id == g_prev_id) mark = '-';
 
-        fprintf(stdout, "[%d]%c %-8s  %s%s\n", j->id, mark, state_str(j->state), j->cmdline ? j->cmdline : "(job)", j->background ? " &" : "");
+        const char *st = state_str(j->state);
+        if (j->state == JOB_DONE) {
+            st = job_display_state(j);
+
+            fprintf(stdout, "[%d]%c %-10s %s%s\n",
+                    j->id, mark, st,
+                    j->cmdline ? j->cmdline : "(job)",
+                    j->background ? " &" : "");
+        }
     }
 
     Job *j = g_jobs;

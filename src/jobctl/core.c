@@ -335,8 +335,27 @@ void wait_foreground(Job *j) {
     while (j && j->state == JOB_RUNNING) {
         int status = 0;
         pid_t pid = waitpid(-j->pgid, &status, WUNTRACED); // waitpid по группе
-        if (pid < 0) {
-            if (errno == EINTR) continue;
+        if (pid < 0)
+        {
+            if (errno == EINTR)
+                continue;
+
+            if (errno == ECHILD)
+            {
+                for (Proc *p = j->procs; p; p = p->next)
+                {
+                    if (!p->status_known)
+                    {
+                        p->status_known = true;
+                        p->exited = true;
+                        p->stopped = false;
+                        p->last_status = j->last_status; // best-effort
+                    }
+                }
+                recompute_job_state(j);
+                break;
+            }
+
             break;
         }
 
