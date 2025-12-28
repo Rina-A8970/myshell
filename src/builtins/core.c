@@ -85,11 +85,17 @@ int builtin_echo(ASTNode *node){
 
 #define SHELL_EXIT_MAGIC 0x7f000000
 
+int g_last_status = 0;
+
 // реализация exit
-int builtin_exit(ASTNode *node){
-    int code = 0;
+int builtin_exit(ASTNode *node)
+{
+    int code;
     if (node->u.simple.argc >= 2)
         code = atoi(node->u.simple.argv[1]);
+    else
+        code = g_last_status;
+
     return SHELL_EXIT_MAGIC | (code & 0xff);
 }
 

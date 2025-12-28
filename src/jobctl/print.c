@@ -22,11 +22,11 @@ static const char *job_display_state(const Job *j)
 }
 
 //  печать job’ов
-void jobctl_print_jobs(void){
+void jobctl_print_jobs(void)
+{
     jobctl_reap();
     ensure_current_valid();
 
-    // проход по списку job’ов
     for (Job *j = g_jobs; j; j = j->next)
     {
         char mark = ' ';
@@ -37,17 +37,15 @@ void jobctl_print_jobs(void){
 
         const char *st = state_str(j->state);
         if (j->state == JOB_DONE)
-        {
             st = job_display_state(j);
 
-            fprintf(stdout, "[%d]%c %-10s %s%s\n",
-                    j->id, mark, st,
-                    j->cmdline ? j->cmdline : "(job)",
-                    j->background ? " &" : "");
-        }
+        fprintf(stdout, "[%d]%c %-10s %s%s\n",
+                j->id, mark, st,
+                j->cmdline ? j->cmdline : "(job)",
+                j->background ? " &" : "");
     }
 
-    //удаление
+    // удаляем DONE jobs после печати
     Job *j = g_jobs;
     while (j)
     {

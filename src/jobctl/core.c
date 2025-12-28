@@ -412,7 +412,7 @@ void wait_foreground(Job *j){
                         p->status_known = true;
                         p->exited = true;
                         p->stopped = false;
-                        p->last_status = j->last_status; /
+                        p->last_status = j->last_status; 
                     }
                 }
                 recompute_job_state(j);

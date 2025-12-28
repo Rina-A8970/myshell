@@ -104,6 +104,7 @@ int exec_simple_in_job(ASTNode *node, const ExecCtx *ctx){
 
 
 /*Идея:
+
     *Если argc == 0: только редиректы (save/apply/restore)
     *Определить builtin
     *Если foreground и builtin: выполнить builtin в shell (save/apply/restore)

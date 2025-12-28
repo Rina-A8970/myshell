@@ -137,6 +137,58 @@ int builtin_kill(ASTNode *node)
 
     const char *target = argv[argi]; // цель: %N или число
 
+    // Поддержка формата: kill TARGET SIG  
+    if (argi + 1 < argc)
+    {
+        const char *s = argv[argi + 1];
+        int tmp = 0;
+
+        // число? (например 19)
+        if (s && isdigit((unsigned char)s[0]))
+        {
+            char *e = NULL;
+            long v2 = strtol(s, &e, 10);
+            if (!e || *e != '\0' || v2 <= 0 || v2 > 128)
+            {
+                fprintf(stderr, "kill: bad signal: %s\n", s);
+                return 1;
+            }
+            tmp = (int)v2;
+        }
+        else
+        {
+            // строка: SIGSTOP / STOP / SIGTERM / TERM / SIGCONT / CONT ...
+            const char *p = s;
+
+            if (p && strncmp(p, "SIG", 3) == 0)
+                p += 3;
+
+            if (p && strcmp(p, "TERM") == 0)
+                tmp = SIGTERM;
+            else if (p && strcmp(p, "KILL") == 0)
+                tmp = SIGKILL;
+            else if (p && strcmp(p, "INT") == 0)
+                tmp = SIGINT;
+            else if (p && strcmp(p, "STOP") == 0)
+                tmp = SIGSTOP;
+            else if (p && strcmp(p, "TSTP") == 0)
+                tmp = SIGTSTP;
+            else if (p && strcmp(p, "CONT") == 0)
+                tmp = SIGCONT;
+            else if (p && strcmp(p, "QUIT") == 0)
+                tmp = SIGQUIT;
+            else if (p && strcmp(p, "HUP") == 0)
+                tmp = SIGHUP;
+            else
+            {
+                fprintf(stderr, "kill: bad signal: %s\n", s);
+                return 1;
+            }
+        }
+
+        sig = tmp;
+    }
+
     // цель %N
     if (target[0] == '%')
     {

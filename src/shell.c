@@ -107,6 +107,8 @@ int shell_run(void)
         free(line);
 
         // мягкий выход (после cleanup текущей команды)
+        if ((rc & 0x7f000000) != SHELL_EXIT_MAGIC)
+            g_last_status = rc & 0xff;
         if ((rc & 0x7f000000) == SHELL_EXIT_MAGIC)
         {
             int code = rc & 0xff;
